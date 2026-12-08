@@ -196,7 +196,7 @@ kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var
  <p><b>Girar:</b> <kbd>R</kbd> gira 90°, <kbd>Q</kbd> e <kbd>E</kbd> giram 15°. Também dá para digitar o ângulo no painel da direita.</p>
  <p><b>Editar:</b> no painel da direita você muda nome, medidas, cor e posição exata. <kbd>Ctrl+D</kbd> duplica e <kbd>Del</kbd> apaga.</p>
  <p><b>Vista:</b> arraste o fundo para girar, use o botão direito (ou dois dedos) para deslocar e a roda para aproximar. "Planta" mostra a vista de cima.</p>
- <p><b>Cores de alerta:</b> vermelho é erro (peça batendo em outra, fora do galpão, dentro de um cômodo ou mais alta que o pé-direito). Laranja é aviso (folga menor que a mínima ou peça na frente do portão).</p>
+ <p><b>Cores de alerta:</b> vermelho é erro (peça batendo em outra, fora do galpão, dentro de um cômodo ou mais alta que o pé-direito). Laranja é aviso (folga menor que a mínima).</p>
  <p><b>Empilhar caixas:</b> solte uma caixa em cima de outra do mesmo tipo, ou escolha 1, 2 ou 3 caixas no painel da direita. A pilha conta como várias caixas na lista, e a altura total é comparada com o pé-direito.</p>
  <p><b>Medir:</b> clique em Medir e depois em dois pontos do piso.</p>
  <p class="dm" style="white-space:normal">Medidas da planta tiradas do arquivo BRN.skp. Equipamentos em largura × comprimento × altura, em metros.</p>
@@ -215,14 +215,20 @@ if(!window.THREE||!THREE.OrbitControls){$('#loading').textContent='Não foi poss
 /* ---------- PLANTA (do BRN.skp, em metros; y = 48,9 é a frente) ---------- */
 const CX=41, CY=22.5;
 const GALP=[
- {id:1,poly:[[0,0],[22.8,0],[22.8,48.9],[0,48.9]],cor:0xe4e2da},
- {id:2,poly:[[22.95,0],[37.15,0],[37.15,48.9],[22.95,48.9]],cor:0xdde3e8},
- {id:3,poly:[[37.3,0],[48.91,0],[60.445,46.161],[37.3,48.9]],cor:0xe8e1d4},
- {id:4,poly:[[49.065,0],[52.7,0],[70.418,-3.944],[82.292,43.575],[60.595,46.143]],cor:0xdfe6dc}];
-const PORT=[{g:1,x0:8.9,x1:13.9,y:48.9},{g:2,x0:27.55,x1:32.55,y:48.9}];
-const COM=[{g:1,nome:'Cômodo 6,37 × 10,70 m',poly:[[0,0],[6.37,0],[6.37,10.7],[0,10.7]]},
+ {id:1,poly:[[0,3.9],[22.8,3.9],[22.8,48.9],[0,48.9]],cor:0xe4e2da},
+ {id:2,poly:[[22.95,3.9],[37.15,3.9],[37.15,48.9],[22.95,48.9]],cor:0xdde3e8},
+ {id:3,poly:[[37.3,6.9],[50.634,6.9],[60.445,46.161],[37.3,48.9]],cor:0xe8e1d4},
+ {id:4,poly:[[50.789,6.9],[54.424,6.9],[72.142,2.956],[82.292,43.575],[60.595,46.143]],cor:0xdfe6dc}];
+const mkDoor=(g,A,B,s,fundo=0,w=5)=>{const L=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/L,uy=(B[1]-A[1])/L;if(s==null)s=(L-w)/2;else if(s<0)s=L+s-w;
+ return{g,fundo,a:[A[0]+ux*s,A[1]+uy*s],b:[A[0]+ux*(s+w),A[1]+uy*(s+w)]};};
+const PORT=[mkDoor(1,[0,48.9],[22.8,48.9],8.9),mkDoor(2,[22.95,48.9],[37.15,48.9],4.6),
+ mkDoor(3,[37.3,48.9],[60.445,46.161],0.5),mkDoor(3,[37.3,48.9],[60.445,46.161],-0.8),mkDoor(3,[37.3,6.9],[50.634,6.9],null,1),
+ mkDoor(4,[60.595,46.143],[82.292,43.575],0.8),mkDoor(4,[60.595,46.143],[82.292,43.575],-0.5),mkDoor(4,[54.424,6.9],[72.142,2.956],null,1)];
+const COM=[{g:1,nome:'Cômodo 6,37 × 10,70 m',poly:[[0,3.9],[6.37,3.9],[6.37,14.6],[0,14.6]]},
  {g:2,nome:'Cômodo 3,00 × 2,40 m',poly:[[22.95,46.5],[25.95,46.5],[25.95,48.9],[22.95,48.9]]}];
-const DOORZ=PORT.map(p=>[[p.x0,p.y-6],[p.x1,p.y-6],[p.x1,p.y],[p.x0,p.y]]);
+const doorN=p=>{const g=GALP.find(g=>g.id===p.g),c=centroid(g.poly),dx=p.b[0]-p.a[0],dy=p.b[1]-p.a[1],L=Math.hypot(dx,dy);let n=[-dy/L,dx/L];const m=[(p.a[0]+p.b[0])/2,(p.a[1]+p.b[1])/2];if((c[0]-m[0])*n[0]+(c[1]-m[1])*n[1]<0)n=[-n[0],-n[1]];return n;};
+const offP=(q,n,d)=>[q[0]+n[0]*d,q[1]+n[1]*d];
+let DOORZ=[];
 
 /* ---------- CATÁLOGO (largura × comprimento × altura, qtd) ---------- */
 const CAT=[
@@ -268,6 +274,7 @@ function polyDist(A,B){if(overlap(A,B))return 0;let m=1e9;for(const[P,Q]of[[A,B]
 function insideMargin(C,poly,m){for(const p of C){if(!pip(p,poly))return false;if(m>0)for(let i=0;i<poly.length;i++)if(segDist(p,poly[i],poly[(i+1)%poly.length])<m-1e-6)return false;}return true;}
 const area=P=>Math.abs(P.reduce((s,p,i)=>{const q=P[(i+1)%P.length];return s+p[0]*q[1]-q[0]*p[1]},0))/2;
 const centroid=P=>{let x=0,y=0;P.forEach(p=>{x+=p[0];y+=p[1]});return[x/P.length,y/P.length]};
+DOORZ=PORT.map(p=>{const n=doorN(p),d=p.fundo?5:6;return[p.a,p.b,offP(p.b,n,d),offP(p.a,n,d)];});
 const galpOf=(x,y)=>{const g=GALP.find(g=>pip([x,y],g.poly));return g?g.id:0};
 const isZone=it=>!!CBY[it.c]?.zone;
 const canStack=it=>['caixa','desm'].includes(CBY[it.c]?.t);const nS=it=>canStack(it)?Math.min(3,Math.max(1,it.s||1)):1;const HT=it=>it.h*nS(it);
@@ -283,7 +290,7 @@ function validate(){
   else if(!insideMargin(C.map(p=>[p[0]+(it.x-p[0])*1e-4,p[1]+(it.y-p[1])*1e-4]),g.poly,0))it._e.push('Passa da parede');
   if(!isZone(it)){COM.forEach(cm=>{if(overlap(C,cm.poly))it._e.push('Dentro do '+cm.nome.split(' ')[0].toLowerCase())});
    if(HT(it)>S.pd+1e-6)it._e.push('Mais alto que o pé-direito ('+fmt(S.pd,1)+' m)');
-   DOORZ.forEach((d,k)=>{if(overlap(C,d))it._w.push('Na frente do portão do Galpão '+PORT[k].g)});}
+   }
  });
  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){const a=items[i],b=items[j],za=CBY[a.c]?.zone,zb=CBY[b.c]?.zone;
   if(za===2||zb===2||(za&&zb))continue;
@@ -355,9 +362,10 @@ function floorText(lines,x,y,wm,rot=0,col){const t=textTex(lines,1024,256,col);c
 const stat=GALP.map(g=>({id:g.id,area:area(g.poly)-COM.filter(c=>c.g===g.id).reduce((s,c)=>s+area(c.poly),0)}));
 GALP.forEach(g=>{const f=flat(g.poly,new THREE.MeshStandardMaterial({color:g.cor,map:gridTex,roughness:.95}),0.003);f.receiveShadow=true;scene.add(f);});
 COM.forEach(c=>{scene.add(flat(c.poly,M(0x9aa1a8,{roughness:1}),0.008));const ce=centroid(c.poly);floorText(['Cômodo'],ce[0],ce[1],Math.min(5,(c.poly[1][0]-c.poly[0][0])*.9),0,'#ffffff')});
-PORT.forEach(p=>{const z=[[p.x0,p.y-1.2],[p.x1,p.y-1.2],[p.x1,p.y+1.5],[p.x0,p.y+1.5]];scene.add(flat(z,M(0xf2c200,{roughness:1}),0.009));
- floorText(['PORTÃO 5 m'],(p.x0+p.x1)/2,p.y+3.2,7,0,'#7a5b00');
- const dz=DOORZ[PORT.indexOf(p)];const L=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(dz.map(q=>W(q[0],q[1],0.02))),new THREE.LineDashedMaterial({color:0xc99700,dashSize:.5,gapSize:.35}));L.computeLineDistances();scene.add(L);});
+PORT.forEach(p=>{const n=doorN(p),z=[offP(p.a,n,.25),offP(p.b,n,.25),offP(p.b,n,-.6),offP(p.a,n,-.6)];scene.add(flat(z,M(0xf2c200,{roughness:1}),0.009));
+ const m=[(p.a[0]+p.b[0])/2,(p.a[1]+p.b[1])/2],lp=offP(m,n,-3.2);let ang=Math.atan2(p.b[1]-p.a[1],p.b[0]-p.a[0]);if(Math.cos(ang)<0)ang+=Math.PI;
+ floorText([p.fundo?'PORTÃO FUNDOS 5 m':'PORTÃO 5 m'],lp[0],lp[1],p.fundo?8:7,ang,'#7a5b00');
+});
 let gLabels=[];
 function galpLabels(){gLabels.forEach(m=>scene.remove(m));gLabels=GALP.map((g,i)=>{const c=centroid(g.poly);return floorText(['GALPÃO '+g.id,fmt(stat[i].area,0)+' m² úteis'],c[0],c[1]+13,i===1?13:16,0,'rgba(33,40,48,.62)')});}
 /* paredes */
@@ -367,8 +375,11 @@ function buildWalls(){wallG.clear();if(S.walls==='oculta')return;const H=S.walls
   const m=new THREE.Mesh(new THREE.BoxGeometry(L,hh,th),mat);m.position.copy(W((a[0]+b[0])/2+nx*th/2,(a[1]+b[1])/2+ny*th/2,hh/2));m.rotation.y=Math.atan2(dy,dx);m.castShadow=S.walls==='alta';m.receiveShadow=true;wallG.add(m);};
  GALP.forEach(g=>{const P=g.poly,sg=Math.sign(P.reduce((s,p,i)=>{const q=P[(i+1)%P.length];return s+p[0]*q[1]-q[0]*p[1]},0));
   P.forEach((a,i)=>{const b=P[(i+1)%P.length];let parts=[[a,b]];
-   PORT.filter(p=>p.g===g.id&&Math.abs(a[1]-p.y)<1e-6&&Math.abs(b[1]-p.y)<1e-6).forEach(p=>{parts=parts.flatMap(([u,v])=>{const lo=Math.min(u[0],v[0]),hi=Math.max(u[0],v[0]);if(p.x1<=lo||p.x0>=hi)return[[u,v]];const r=[];if(p.x0>lo)r.push([[lo,p.y],[p.x0,p.y]]);if(p.x1<hi)r.push([[p.x1,p.y],[hi,p.y]]);return r;})});
-   parts.forEach(([u,v])=>seg(u,v,t,H,sg));});});
+   const L=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,tp=q=>(q[0]-a[0])*ux+(q[1]-a[1])*uy,pd=q=>Math.abs((q[0]-a[0])*uy-(q[1]-a[1])*ux);
+   let iv=[[0,L]];PORT.filter(p=>p.g===g.id&&pd(p.a)<1e-3&&pd(p.b)<1e-3).forEach(p=>{const t0=Math.min(tp(p.a),tp(p.b)),t1=Math.max(tp(p.a),tp(p.b));
+    iv=iv.flatMap(([lo,hi])=>{if(t1<=lo||t0>=hi)return[[lo,hi]];const r=[];if(t0>lo)r.push([lo,t0]);if(t1<hi)r.push([t1,hi]);return r;});});
+   iv.forEach(([lo,hi])=>seg([a[0]+ux*lo,a[1]+uy*lo],[a[0]+ux*hi,a[1]+uy*hi],t,H,sg));});});
+ {const pm=new THREE.Mesh(new THREE.BoxGeometry(.6,Math.max(H,1.1)+.2,.6),M(0x8d959e));pm.position.copy(W(60.52,46.15,(Math.max(H,1.1)+.2)/2));pm.castShadow=true;wallG.add(pm);}
  COM.forEach(c=>{const P=c.poly;P.forEach((a,i)=>seg(a,P[(i+1)%P.length],0.1,Math.min(H,3),-1))});}
 
 /* ---------- FORMAS DOS EQUIPAMENTOS ---------- */
@@ -543,7 +554,7 @@ function status(){const e=items.filter(i=>i._e?.length).length,w=items.filter(i=
  $('#status').innerHTML=`${items.length} itens · ${e?`<b style="color:var(--err)">${e} com erro</b>`:'nenhum erro'} · ${w?`<b style="color:var(--warn)">${w} com aviso</b>`:'nenhum aviso'}`+(meas.on?' · <b>Modo medir: clique em dois pontos</b>':'');}
 function props(){const it=cur(),P=$('#props');
  if(!it){P.innerHTML=`<div class="sec"><h2>Nenhuma peça selecionada</h2><p class="empty">Clique em um equipamento na cena para ver e editar as medidas, a posição e o giro.</p></div>
-  <div class="sec"><h2>Planta</h2><p class="dm" style="white-space:normal">Galpão 1: 22,80 × 48,90 m · Galpão 2: 14,20 × 48,90 m · Galpão 3: trapézio de 48,9 m de fundo · Galpão 4: irregular, 5 lados. Paredes internas de 15 cm. Portões de 5 m na frente dos galpões 1 e 2.</p></div>`;return;}
+  <div class="sec"><h2>Planta</h2><p class="dm" style="white-space:normal">Galpão 1: 22,80 × 45,00 m · Galpão 2: 14,20 × 45,00 m · Galpão 3: 42,00 m na lateral esquerda · Galpão 4: irregular, 5 lados, alinhado ao fundo do Galpão 3. Paredes internas de 15 cm. Portões de 5 m: um na frente dos galpões 1 e 2; dois na frente e um nos fundos dos galpões 3 e 4.</p></div>`;return;}
  const tags=[...it._e.map(m=>`<span class="tag e">${esc(m)}</span>`),...it._w.map(m=>`<span class="tag w">${esc(m)}</span>`)].join('')||'<span class="tag k">Posição OK</span>';
  P.innerHTML=`<div class="sec"><h2>${esc(CBY[it.c].n)} · ${it._g?'Galpão '+it._g:'fora dos galpões'}</h2>
  <label class="l">Nome<input id="iName" value="${esc(it.name)}"></label><div style="margin-top:8px">${tags}</div></div>
@@ -578,7 +589,7 @@ const pack=()=>({app:'layout-galpoes',v:1,salvoEm:new Date().toLocaleString('pt-
 function load(d){if(!d||!Array.isArray(d.itens))throw new Error('Arquivo sem itens');S={...S,...(d.ajustes||{})};
  items=d.itens.filter(i=>CBY[i.c]).map(i=>({...i,w:+i.w,l:+i.l,h:+i.h,x:+i.x,y:+i.y,r:+i.r||0,s:Math.min(3,Math.max(1,+i.s||1)),f:CBY[i.c].f,name:String(i.name||CBY[i.c].n)}));
  nid=Math.max(0,...items.map(i=>+i.id||0))+1;items.forEach(i=>{if(!i.id)i.id=nid++});sel=null;applySettings();buildWalls();syncAll();}
-function autosave(){lsSet(KEY+'.auto',pack());}
+function autosave(){lsSet(KEY+'.auto2',pack());}
 function slots(){return lsGet(KEY+'.slots')||{}}
 function renderSlots(){const s=slots(),k=Object.keys(s);$('#slots').innerHTML=k.length?k.map(n=>`<div class="slot"><div><b>${esc(n)}</b><div class="dm">${esc(s[n].salvoEm||'')} · ${s[n].itens.length} itens</div></div><button class="btn" data-open="${esc(n)}">Abrir</button><button class="btn dan" data-del="${esc(n)}">Apagar</button></div>`).join(''):'<p class="empty">Nenhum layout salvo neste navegador ainda.</p>';
  $$('[data-open]').forEach(b=>b.onclick=()=>{pushUndo();load(slots()[b.dataset.open]);autosave();msg('Layout "'+b.dataset.open+'" aberto.')});
@@ -608,7 +619,8 @@ function frame(){requestAnimationFrame(frame);ctl.update();R.render(scene,cam);
  const w=cv.clientWidth,h=cv.clientHeight;for(const L of lbls){tmp.copy(L.p()).project(cam);const vis=tmp.z<1&&Math.abs(tmp.x)<1.1&&Math.abs(tmp.y)<1.1;L.d.style.display=vis?'':'none';if(vis){L.d.style.left=((tmp.x+1)/2*w)+'px';L.d.style.top=((1-tmp.y)/2*h)+'px';}}}
 
 /* ---------- INÍCIO ---------- */
-const saved=lsGet(KEY+'.auto');
+const saved=lsGet(KEY+'.auto2');
+{const old=lsGet(KEY+'.auto');if(!saved&&old&&old.itens?.length){const sl=lsGet(KEY+'.slots')||{},nm='Layout anterior (planta antiga)';if(!sl[nm]){sl[nm]=old;lsSet(KEY+'.slots',sl);}}}
 try{if(saved&&saved.itens?.length)load(saved);else throw 0;}catch(e){applySettings();items=autoLayout();numberNames();buildWalls();syncAll();}
 resize();fit(allPts);$('#loading').remove();frame();
 (document.fonts?.ready||Promise.resolve()).then(()=>galpLabels());
