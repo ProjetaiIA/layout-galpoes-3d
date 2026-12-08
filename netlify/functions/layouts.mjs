@@ -30,9 +30,9 @@ export default async (req) => {
   if (req.method === "POST" || req.method === "DELETE") {
     let body;
     try { body = await req.json(); } catch { return json({ error: "Pedido inválido" }, 400); }
+    // Sem a variável SAVE_CODE, qualquer pessoa pode salvar. Com ela, o código passa a ser exigido.
     const expected = process.env.SAVE_CODE;
-    if (!expected) return json({ error: "O código de salvamento ainda não foi configurado no Netlify (variável SAVE_CODE)." }, 503);
-    if (String(body.code || "") !== expected) return json({ error: "Código incorreto" }, 401);
+    if (expected && String(body.code || "") !== expected) return json({ error: "Código incorreto", needCode: true }, 401);
     const name = cleanName(body.name);
     if (!name) return json({ error: "Dê um nome ao layout" }, 400);
     const key = encodeURIComponent(name);

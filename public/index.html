@@ -147,11 +147,11 @@ kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var
 
 <div class="modal" id="mSave"><div class="box">
  <h3>Nuvem do site</h3>
- <p class="dm" style="white-space:normal;margin-top:0">Layouts salvos aqui aparecem para todo mundo que abrir o site, em qualquer computador ou celular. Para salvar ou apagar é preciso o código de salvamento.</p>
+ <p class="dm" style="white-space:normal;margin-top:0">Layouts salvos aqui aparecem para todo mundo que abrir o site, em qualquer computador ou celular. Qualquer pessoa com o link pode salvar e apagar.</p>
  <div id="cloudBox">
-  <div class="f" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end">
+  <div class="f" style="grid-template-columns:minmax(0,1fr) auto auto;align-items:end">
    <label class="l">Nome do layout<input id="cName" placeholder="Ex.: Proposta A"></label>
-   <label class="l">Código de salvamento<input id="cCode" type="password" autocomplete="off"></label>
+   <label class="l" id="cCodeL" hidden>Código<input id="cCode" type="password" autocomplete="off"></label>
    <button class="btn pri" id="cSave">Salvar na nuvem</button>
   </div>
   <div id="cList" style="margin-top:10px"><p class="empty">Carregando…</p></div>
@@ -587,14 +587,14 @@ const msg=t=>$('#saveMsg').textContent=t;
 const API='/api/layouts',cmsg=t=>$('#cMsg').textContent=t;
 const cloudOK=/^https?:$/.test(location.protocol)&&!/claude\.ai|claudeusercontent|anthropic/.test(location.hostname);
 try{$('#cCode').value=localStorage.getItem(KEY+'.code')||''}catch(e){}
-async function api(method,body,q=''){const r=await fetch(API+q,{method,headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined});let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.error||('Erro '+r.status));return d;}
+async function api(method,body,q=''){const r=await fetch(API+q,{method,headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined});let d={};try{d=await r.json()}catch(e){}if(d.needCode)$('#cCodeL').hidden=false;if(!r.ok)throw new Error(d.error||('Erro '+r.status));return d;}
 async function cloudList(){if(!cloudOK){$('#cloudBox').innerHTML='<p class="empty">A nuvem só funciona no site publicado (layout-galpoes-3d.netlify.app).</p>';return;}
  try{const d=await api('GET');$('#cList').innerHTML=d.layouts.length?d.layouts.map(l=>`<div class="slot"><div><b>${esc(l.name)}</b><div class="dm">${l.savedAt?esc(new Date(l.savedAt).toLocaleString('pt-BR')):''}${l.count!=null?' · '+esc(l.count)+' itens':''}</div></div><button class="btn" data-copen="${esc(l.name)}">Abrir</button><button class="btn dan" data-cdel="${esc(l.name)}">Apagar</button></div>`).join(''):'<p class="empty">Nenhum layout na nuvem ainda.</p>';
   $$('[data-copen]').forEach(b=>b.onclick=async()=>{cmsg('Abrindo…');try{const d=await api('GET',null,'?name='+encodeURIComponent(b.dataset.copen));pushUndo();load(d.data);autosave();$('#cName').value=b.dataset.copen;cmsg('Layout "'+b.dataset.copen+'" aberto da nuvem.')}catch(e){cmsg('Não consegui abrir: '+e.message)}});
   $$('[data-cdel]').forEach(b=>b.onclick=async()=>{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Confirmar';setTimeout(()=>{b.dataset.armed='';b.textContent='Apagar'},4000);return;}
    try{await api('DELETE',{name:b.dataset.cdel,code:$('#cCode').value});cmsg('Layout apagado da nuvem.');cloudList()}catch(e){cmsg('Não consegui apagar: '+e.message)}});
  }catch(e){$('#cList').innerHTML='<p class="empty">Não consegui falar com a nuvem: '+esc(e.message)+'</p>'}}
-$('#cSave').onclick=async()=>{const name=$('#cName').value.trim(),code=$('#cCode').value;if(!name)return cmsg('Dê um nome ao layout.');if(!code)return cmsg('Digite o código de salvamento.');
+$('#cSave').onclick=async()=>{const name=$('#cName').value.trim(),code=$('#cCode').value;if(!name)return cmsg('Dê um nome ao layout.');
  cmsg('Salvando…');$('#cSave').disabled=true;try{await api('POST',{name,code,data:pack()});try{localStorage.setItem(KEY+'.code',code)}catch(e){}cmsg('Salvo na nuvem como "'+name+'".');cloudList()}catch(e){cmsg('Não consegui salvar: '+e.message)}finally{$('#cSave').disabled=false}};
 $('#bSave').onclick=()=>{renderSlots();cloudList();cmsg('');$('#jsonBox').value=JSON.stringify(pack());msg('');openM('#mSave')};
 $('#slotSave').onclick=()=>{const n=$('#slotName').value.trim()||('Layout '+new Date().toLocaleString('pt-BR'));const s=slots();s[n]=pack();msg(lsSet(KEY+'.slots',s)?'Salvo como "'+n+'".':'Este navegador não deixou salvar. Use "Copiar código" para guardar o layout.');renderSlots();};
